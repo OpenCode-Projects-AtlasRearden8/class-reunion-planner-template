@@ -32,6 +32,15 @@ This template gives the committee one editable briefing page:
 | `STATUS.md` | Build notes, verification results, and known gaps |
 | `idea.md` | The product rationale and build decision |
 
+## Requirements
+
+- Any current browser for viewing and printing.
+- A plain text editor for edits.
+- Python 3 is optional; it only provides the local preview server.
+- Node.js 20 or newer is optional; it only runs the offline test suite.
+
+There is no package install step, and the page itself has no dependencies.
+
 ## Usage
 
 ### Preview locally
@@ -69,6 +78,30 @@ start index.html
 
 Use shared role inboxes such as `chair@example.com` while planning, then replace them with the committee's real shared addresses. Never put home addresses, personal mobile numbers, medical details, or payment account numbers on a public page. Keep the private roster in a restricted shared drive.
 
+### Editing map
+
+| What to change | Where to look in `index.html` |
+| --- | --- |
+| Dates, venue, RSVP deadline, at-a-glance facts | `id="overview"` |
+| Weekend timeline and access notes | `id="schedule"` |
+| Reply counts, roster rows, meal notes | `id="rsvp"` |
+| Hotel blocks, rates, booking codes | `id="lodging"` |
+| Memory-board quotes and submission callout | `id="memories"` |
+| Expense rows, income rows, budget totals | `id="budget"` |
+| Committee roles, venue contact, privacy note | `id="contacts"` |
+| Credit and last-updated date | `<footer class="site-footer">` |
+
+### Keep the budget consistent
+
+When changing budget amounts:
+
+1. Edit the four numeric cells in the matching expense row.
+2. Recalculate the four total cells in the expense footer.
+3. Update the income rows and the three summary rows.
+4. Run `npm test`. The budget test recalculates every column from the table and reports any mismatch.
+
+The sample claims 178 seats and projects ticket income at a conservative $60 average per seat. The payment note explains the $75 adult and $35 child ticket prices.
+
 ### Run the tests
 
 The test suite uses only the Node.js standard library and works offline. Node 20 or newer is recommended.
@@ -89,7 +122,9 @@ The suite checks:
 - document structure, required sections, headings, tables, and navigation;
 - every internal link, anchor, stylesheet, and local file reference;
 - the presence and content of the print stylesheet;
-- the README, license text, test command, and credit;
+- expense and income arithmetic, including the shipped totals;
+- that sample emails use `example.com` and sample phones use the 555-01xx range;
+- the README, license text, test command, STATUS headings, and credit;
 - that no external CDN, script, or network resource is referenced;
 - that no common secret patterns appear in the project files.
 
@@ -103,6 +138,19 @@ Open the page in a browser and use the browser's Print command (`Ctrl+P` or `Cmd
 - avoids breaking cards, quotes, and table rows across pages;
 - adds a short print-only reminder to confirm time-sensitive details.
 
+### Troubleshooting
+
+- **The page has no styling.** Confirm that `css/styles.css` and `css/print.css` are still inside the `css/` folder beside `index.html`.
+- **Print preview shows the navigation.** Use the browser's Print command rather than saving the screen view. The print stylesheet is linked with `media="print"` and hides navigation automatically.
+- **Port 8000 is already in use.** Start the preview on another port, then open the matching address:
+
+  ```bash
+  python3 -m http.server 8080
+  ```
+
+  Open <http://localhost:8080/>.
+- **A test fails after an edit.** The budget test names the column that no longer adds up, and the link test names the missing file or anchor. Fix the source and rerun `npm test`.
+
 ## Page sections
 
 ### Overview
@@ -115,7 +163,7 @@ A Friday-to-Sunday timeline covers the informal meetup, check-in, campus tour, f
 
 ### RSVP tracking
 
-Summary counts sit above a roster excerpt. The table records party size, reply status, meal or access notes, payment status, and the next follow-up step. The page explains how to add a row without publishing private information.
+Summary counts sit above a roster excerpt. Reply counts are invitation responses, while seats claimed include named guests. The table records party size, reply status, meal or access notes, payment status, and the next follow-up step. The page explains how to add a row without publishing private information.
 
 ### Lodging
 
@@ -127,7 +175,7 @@ Six short memories show the tone the committee is collecting. A callout invites 
 
 ### Budget
 
-An expense table tracks planned, committed, paid, and still-due amounts. A second table projects income from tickets, sponsorship, and a grant, then shows the expected surplus. The totals are internally consistent and easy to update by hand.
+An expense table tracks planned, committed, paid, and still-due amounts. A second table projects income from 178 seats at a conservative $60 average, sponsorship, and a grant, then shows the expected surplus. The totals are internally consistent and easy to update by hand.
 
 ### Contacts
 
@@ -146,7 +194,7 @@ Six committee roles use shared inboxes, followed by venue details, emergency gui
 ## Customization checklist
 
 - [ ] Replace the school, class year, and reunion dates.
-- [ ] Update all six section headings and body copy.
+- [ ] Update the overview and all six planning section headings and body copy.
 - [ ] Edit or remove the RSVP sample rows.
 - [ ] Confirm room-block rates, codes, deadlines, and access features.
 - [ ] Replace memory-board quotes and obtain permission for each one.
@@ -188,6 +236,10 @@ Before publishing a real reunion page:
 3. Keep the private roster and payment records in a restricted drive.
 4. Confirm permission before publishing memories or photos.
 5. Check that the venue's accessibility claims are accurate.
+
+## Project status
+
+See `STATUS.md` for the latest verification results, run commands, and known gaps.
 
 ## License
 

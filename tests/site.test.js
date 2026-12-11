@@ -24,6 +24,11 @@ function collectRefs(source) {
   return [...source.matchAll(/\b(?:href|src)="([^"]+)"/g)].map((match) => match[1]);
 }
 
+function numericCells(block) {
+  return [...block.matchAll(/<td class="num">([^<]+)<\/td>/g)]
+    .map((match) => Number(match[1].replace(/[^0-9]/g, '')));
+}
+
 test('the project ships every required file', () => {
   const required = [
     'index.html',
@@ -59,7 +64,7 @@ test('index.html is a complete, accessible static page', () => {
   assert.equal(h1Count, 1, 'the page should have exactly one h1');
 });
 
-test('all six planning sections are present, labelled, and linked', () => {
+test('all required page sections are present, labelled, and linked', () => {
   for (const id of sectionIds) {
     assert.match(html, new RegExp(`<section[^>]*\\bid="${id}"[^>]*>`), `missing section #${id}`);
     assert.match(html, new RegExp(`aria-labelledby="${id}-title"`), `section #${id} is not labelled`);
@@ -78,7 +83,7 @@ test('roster, budget, and income tables are fully labelled', () => {
   const captionCount = (html.match(/<caption\b/g) || []).length;
   const regionCount = (html.match(/role="region"/g) || []).length;
 
-  assert.equal(tableCount, 3, 'expected roster, expense, and income tables');
+  assert.ok(tableCount >= 3, 'expected roster, expense, and income tables');
   assert.equal(captionCount, tableCount, 'every table needs a caption');
   assert.equal(regionCount, tableCount, 'every table needs a scrollable region');
 
@@ -93,20 +98,39 @@ test('the budget table totals are arithmetically correct', () => {
   const expenseTable = html.match(/<table>\s*<caption>Expense plan[\s\S]*?<\/table>/);
   assert.ok(expenseTable, 'expense table should exist');
 
-  const cells = [...expenseTable[0].matchAll(/<td class="num">([^<]+)<\/td>/g)]
-    .map((match) => Number(match[1].replace(/[^0-9]/g, '')));
+  const expenseBody = expenseTable[0].match(/<tbody>([\s\S]*?)<\/tbody>/);
+  const expenseFoot = expenseTable[0].match(/<tfoot>([\s\S]*?)<\/tfoot>/);
+  assert.ok(expenseBody && expenseFoot, 'expense table needs body and total rows');
 
-  assert.equal(cells.length, 36, 'eight expense rows plus a total row should produce 36 numeric cells');
+  const data = numericCells(expenseBody[1]);
+  const totals = numericCells(expenseFoot[1]);
+  assert.ok(data.length > 0, 'expense table should contain data rows');
+  assert.equal(data.length % 4, 0, 'every expense row needs four numeric columns');
+  assert.equal(totals.length, 4, 'expense total row needs four numeric columns');
 
-  const dataRows = cells.slice(0, 32);
-  const totals = cells.slice(32);
+  const rowCount = data.length / 4;
   for (let column = 0; column < 4; column += 1) {
     let sum = 0;
-    for (let row = 0; row < 8; row += 1) {
-      sum += dataRows[row * 4 + column];
+    for (let row = 0; row < rowCount; row += 1) {
+      sum += data[row * 4 + column];
     }
     assert.equal(totals[column], sum, `expense column ${column} should add up`);
   }
+
+  const incomeTable = html.match(/<table>\s*<caption>Expected income[\s\S]*?<\/table>/);
+  assert.ok(incomeTable, 'income table should exist');
+  assert.match(incomeTable[0], /178 seats at \$60 average/);
+
+  const incomeBody = incomeTable[0].match(/<tbody>([\s\S]*?)<\/tbody>/);
+  const incomeFoot = incomeTable[0].match(/<tfoot>([\s\S]*?)<\/tfoot>/);
+  assert.ok(incomeBody && incomeFoot, 'income table needs body and summary rows');
+
+  const sources = numericCells(incomeBody[1]);
+  const summary = numericCells(incomeFoot[1]);
+  assert.equal(sources.length, 3, 'income table should list three sources');
+  assert.equal(summary.length, 3, 'income summary should list total, expenses, and surplus');
+  assert.equal(summary[0], sources.reduce((sum, amount) => sum + amount, 0), 'income total should add up');
+  assert.equal(summary[2], summary[0] - summary[1], 'projected surplus should equal income minus expenses');
 });
 
 test('internal links and local asset references resolve', () => {
@@ -142,6 +166,21 @@ test('internal links and local asset references resolve', () => {
   }
 });
 
+test('sample contact data uses reserved domains and fictional phone numbers', () => {
+  const emails = [...html.matchAll(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g)]
+    .map((match) => match[0]);
+  assert.ok(emails.length >= 7, 'sample contacts should include shared committee inboxes');
+  for (const email of emails) {
+    assert.match(email, /@example\.com$/, `sample email must use example.com: ${email}`);
+  }
+
+  const phones = [...html.matchAll(/\(\d{3}\)\s\d{3}-\d{4}/g)].map((match) => match[0]);
+  assert.ok(phones.length >= 3, 'sample contacts and venues should include phone numbers');
+  for (const phone of phones) {
+    assert.match(phone, /^\(555\)/, `sample phone must use the fictional 555 range: ${phone}`);
+  }
+});
+
 test('the page is self-contained and makes no network requests', () => {
   assert.doesNotMatch(html, /<script\b/i, 'no scripts are needed');
   assert.doesNotMatch(html, /\b(?:href|src)="https?:\/\//i, 'no remote links or assets in the page');
@@ -167,13 +206,25 @@ test('the dedicated print stylesheet is linked and print-ready', () => {
 
 test('README contains copy-paste usage and offline test commands', () => {
   assert.match(readme, /^# Class Reunion Planner Template$/m);
+  assert.match(readme, /^## Requirements$/m);
   assert.match(readme, /^## Usage$/m);
+  assert.match(readme, /^### Editing map$/m);
+  assert.match(readme, /^### Troubleshooting$/m);
   assert.match(readme, /cd class-reunion-planner-template/);
   assert.match(readme, /python3 -m http\.server 8000/);
   assert.match(readme, /npm test/);
   assert.match(readme, /node --test/);
   assert.match(readme, /Asdale Dynamics, LLC/);
   assert.match(readme, /MIT License/);
+});
+
+test('STATUS.md documents the build, run steps, verification, and gaps', () => {
+  const status = read('STATUS.md');
+  for (const heading of ['## What was built', '## How to run', '## Verification results', '## Known gaps']) {
+    assert.match(status, new RegExp(`^${heading}$`, 'm'), `STATUS.md is missing ${heading}`);
+  }
+  assert.match(status, /npm test/);
+  assert.match(status, /python3 -m http\.server 8000/);
 });
 
 test('the license uses the required copyright line', () => {
